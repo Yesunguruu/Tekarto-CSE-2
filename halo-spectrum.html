@@ -14,7 +14,24 @@
   justify-content: center;
   opacity: 0.34; /* Visible, but still atmospheric */
 }
+.dock {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease;
+}
 
+.dock-trigger:hover .dock {
+    opacity: 1;
+    visibility: visible;
+}
+
+.dock-trigger {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 20px;
+}
 .credits-track {
   position: absolute;
   top: 100%;
@@ -27,7 +44,7 @@
   font-family: sans-serif;
   letter-spacing: 0.15em;
   line-height: 2;
-  animation: scrollCredits 32s linear infinite;
+  animation: scrollCredits 80s linear infinite;
   width: min(90vw, 720px);
   padding: 0 24px;
   text-shadow: 0 0 12px rgba(76,201,255,.55);
@@ -46,6 +63,10 @@
   font-size: clamp(1rem, 2.2vw, 1.45rem);
   font-weight: 650;
   margin: 0;
+}
+
+.credits-track p:nth-last-child(2) {
+  margin-top: 20rem;
 }
 
 @keyframes scrollCredits {
@@ -83,7 +104,7 @@ h1 b{display:block;margin-top:4px;font-weight:600;letter-spacing:.32em;color:var
 
 <canvas id="stage" aria-label="3D procedural audio visualizer"></canvas>
 <div class="credits-bg" aria-hidden="true">
-  <div class="credits-track">
+  <div class="credits-track" id="credits">
     <h2>Жүжигчид</h2>
     <p>Найруулагч — Марал-Эрдэнэ, Тэмүгэ</p>
     <p>Хөтлөгч (Аглуугийн дүр) — Мөнхбишрэл</p>
@@ -94,8 +115,8 @@ h1 b{display:block;margin-top:4px;font-weight:600;letter-spacing:.32em;color:var
     <p>Урт гарт Пунсалын хэсэг  — Цэлмүүн, Мишээл, Лхамдулам, Онон</p>
     <p>Осор — Дүүрэнжаргал</p>
     <p>Зураг дахь 2 эрэгтэй — Ч. Тэлмүүн, Энхнар</p>
-    <p>Сэргийлэгч 1 (Өндөр) — Түвшинтөр</p>
-    <p>Сэргийлэгч 2 (Намхан) — Тэнүүн</p>
+    <p>Сэргийлэгч (Дондог) — Түвшинтөр</p>
+    <p>Сэргийлэгч (Дандар) — Тэнүүн</p>
     <p>Гурван аальгүй бүсгүй — Мишээл, Онон, Марал-Эрдэнэ</p>
     <p>Жүжигчин Цогцолмаа — Лхамдулам</p>
     <p>Аглуу — Тэмүгэ</p>
@@ -110,7 +131,8 @@ h1 b{display:block;margin-top:4px;font-weight:600;letter-spacing:.32em;color:var
     <p>Арын алба — Есүгэ, Э.Тэлмүүн, Тэлмэн, Батзоригт, Нандин</p>
     <p>Гэрэлтүүлэгч — Тэмүүлэн </p>
     <p>Дууны найруулагч — Чингис</p>
-    <p>Ирц 30 — 30</p>
+    <p style="font-size: 30px;"> Ирц 30 — 30  :) </p>
+    <p style="font-size: 30px;">  ご注目いただきありがとうございます。</p>
   </div>
 </div>
 <main class="ui" id="ui">
@@ -118,6 +140,7 @@ h1 b{display:block;margin-top:4px;font-weight:600;letter-spacing:.32em;color:var
     <h1><b></b></h1>
     <p id="status" role="status" aria-live="polite"></p>
   </header>
+<div class="dock-trigger">
   <div class="dock">
     <button class="btn primary" id="btnDemo" type="button">Demo track</button>
     <label class="btn" for="file">Load audio<input class="sr" id="file" type="file" accept="audio/*"></label>
@@ -125,6 +148,7 @@ h1 b{display:block;margin-top:4px;font-weight:600;letter-spacing:.32em;color:var
     <button class="btn" id="btnPause" type="button" disabled>Pause</button>
     <label class="btn slider" for="sens">Sensitivity<input id="sens" type="range" min="0.5" max="2.5" step="0.05" value="1.2"></label>
   </div>
+</div>
 </main>
 
 <script>
@@ -276,10 +300,12 @@ function loadFile(file) {
   el.play().catch(() => { A.paused = true; bPause.textContent = 'Resume'; say('Press Resume to start ' + file.name, 'warn'); });
 }
 
-async function startMic() {
+async function startMic(auto) {
   try {
     ensureAudio();
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    // automatic start: if the person already picked demo/file while the permission prompt was open, leave their choice alone
+    if (auto === true && A.mode !== 'idle') { stream.getTracks().forEach((tr) => tr.stop()); return; }
     stopSource(true); ctx.resume();
     const src = ctx.createMediaStreamSource(stream); src.connect(analyser); monitor.gain.value = 0;
     A.stop = () => { stream.getTracks().forEach((tr) => tr.stop()); try { src.disconnect(); } catch (e) { /* ignore */ } };
@@ -384,7 +410,7 @@ requestAnimationFrame(frame);
 
 /* ---------- controls ---------- */
 bDemo.addEventListener('click', () => { try { startDemo(); } catch (e) { say(e.message, 'error'); } });
-bMic.addEventListener('click', startMic);
+bMic.addEventListener('click', () => startMic());
 fileIn.addEventListener('change', () => { loadFile(fileIn.files && fileIn.files[0]); fileIn.value = ''; });
 bPause.addEventListener('click', () => { if (A.toggle) A.toggle(); });
 function toggleFs() {
@@ -392,7 +418,18 @@ function toggleFs() {
   const el = document.documentElement;
   if (el.requestFullscreen) el.requestFullscreen().catch(() => say('Fullscreen was blocked in this view.', 'warn'));
 }
+/* hotkey R: restart the credits roll from the bottom (works even while a button has focus) */
+const credits = $('credits');
+function resetCredits() {
+  credits.style.animation = 'none';
+  void credits.offsetWidth; // force a reflow so the animation restarts from 0
+  credits.style.animation = '';
+  post({ t: 'event', level: 'info', msg: 'credits restarted (R)' });
+}
 addEventListener('keydown', (e) => {
+  if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+    if (!(e.target && e.target.tagName === 'INPUT')) { resetCredits(); return; }
+  }
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON')) return;
   if (e.code === 'Space') { e.preventDefault(); if (A.toggle) A.toggle(); } else if (e.key === 'f' || e.key === 'F') toggleFs();
 });
@@ -404,5 +441,10 @@ function wake() {
 ['pointermove', 'pointerdown', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, wake, { passive: true }));
 ui.addEventListener('focusin', wake); wake();
 post({ t: 'event', level: 'info', msg: 'page loaded (' + W + '×' + H + ', DPR ' + DPR + ')' });
+
+/* start listening to the microphone as soon as the page loads (the browser still asks for permission once) */
+startMic(true);
+/* some browsers keep the audio engine suspended until the first click or key press, so wake it then */
+['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { if (ctx && ctx.state === 'suspended') ctx.resume(); }, { passive: true }));
 })();
 </script>

@@ -1,0 +1,165 @@
+import os
+import sys
+import time
+import random
+import shutil
+
+CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ@#$%&*+-"
+
+FONT = {
+    "К": [
+        "##   ##",
+        "##  ## ",
+        "## ##  ",
+        "####   ",
+        "## ##  ",
+        "##  ## ",
+        "##   ##",
+    ],
+    "У": [
+        "##   ##",
+        "##   ##",
+        " ## ## ",
+        "  ###  ",
+        "   ##  ",
+        "  ##   ",
+        " ##    ",
+    ],
+    "-": [
+        "       ",
+        "       ",
+        "       ",
+        " ####  ",
+        "       ",
+        "       ",
+        "       ",
+    ],
+    "2": [
+        " ##### ",
+        "##   ##",
+        "     ##",
+        "   ### ",
+        "  ##   ",
+        " ##    ",
+        "#######",
+    ],
+}
+
+SCALE = 2
+TRAIL = 18
+DENSITY = 0.95
+
+GREEN = "\033[32m"
+BRIGHT = "\033[92m"
+RESET = "\033[0m"
+CLEAR = "\033[2J\033[H"
+HIDE = "\033[?25l"
+SHOW = "\033[?25h"
+
+
+def main():
+    os.system("")
+    sys.stdout.write(HIDE)
+    sys.stdout.flush()
+
+    width, height = shutil.get_terminal_size()
+    drops = [
+        {
+            "y": random.randint(-height, 0),
+            "speed": random.choice([1, 1, 1, 2]),
+            "length": random.randint(10, TRAIL),
+        }
+        for _ in range(width)
+    ]
+
+    try:
+        while True:
+            width, height = shutil.get_terminal_size()
+
+            if len(drops) != width:
+                drops = [
+                    {
+                        "y": random.randint(-height, 0),
+                        "speed": random.choice([1, 1, 2]),
+                        "length": random.randint(10, TRAIL),
+                    }
+                    for _ in range(width)
+                ]
+
+            screen = [
+                [" " for _ in range(width)]
+                for _ in range(height)
+            ]
+
+            colors = [
+                [GREEN for _ in range(width)]
+                for _ in range(height)
+            ]
+
+            # Heavy Matrix rain
+            for x in range(width):
+                if random.random() < DENSITY:
+                    drops[x]["y"] += drops[x]["speed"]
+
+                head = drops[x]["y"]
+
+                if head > height + drops[x]["length"]:
+                    drops[x]["y"] = random.randint(-height, 0)
+                    continue
+
+                for t in range(drops[x]["length"]):
+                    y = head - t
+
+                    if 0 <= y < height:
+                        screen[y][x] = random.choice(CHARS)
+                        colors[y][x] = BRIGHT if t == 0 else GREEN
+
+            # Draw giant КУ-2
+            logo_width = (7 * 4 + 3 * 2) * SCALE
+            logo_height = 7 * SCALE
+
+            start_x = (width - logo_width) // 2
+            start_y = (height - logo_height) // 2
+
+            for index, letter in enumerate("КУ-2"):
+                pattern = FONT[letter]
+                lx = start_x + index * 9 * SCALE
+
+                for row, line in enumerate(pattern):
+                    for col, pixel in enumerate(line):
+                        if pixel == "#":
+                            for sy in range(SCALE):
+                                for sx in range(SCALE):
+                                    x = lx + col * SCALE + sx
+                                    y = start_y + row * SCALE + sy
+
+                                    if 0 <= x < width and 0 <= y < height:
+                                        screen[y][x] = random.choice(CHARS)
+                                        colors[y][x] = BRIGHT
+
+            # Render
+            output = [CLEAR]
+
+            for y in range(height):
+                for x in range(width):
+                    output.append(colors[y][x])
+                    output.append(screen[y][x])
+
+                output.append(RESET)
+                output.append("\n")
+
+            sys.stdout.write("".join(output))
+            sys.stdout.flush()
+
+            time.sleep(0.035)
+
+    except KeyboardInterrupt:
+        pass
+
+    finally:
+        sys.stdout.write(RESET + SHOW + CLEAR)
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

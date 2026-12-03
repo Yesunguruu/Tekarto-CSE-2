@@ -1,5 +1,7 @@
 import curses
+import os
 import random
+import subprocess
 import time
 
 CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ@#$%&*+-"
@@ -47,6 +49,41 @@ FONT = {
 SCALE = 3
 TRAIL = 20
 DENSITY = 0.95
+
+
+def set_scrollbar(visible: bool):
+    """Automatically toggles the terminal scrollbar on/off (Kali QTerminal & GNOME)."""
+    # 1. Kali Linux QTerminal (~/.config/qterminal.org/qterminal.ini)
+    qterm_ini = os.path.expanduser("~/.config/qterminal.org/qterminal.ini")
+    if os.path.exists(qterm_ini):
+        try:
+            with open(qterm_ini, "r", encoding="utf-8") as f:
+                content = f.read()
+            old_val = "ScrollbarPosition=0" if visible else "ScrollbarPosition=2"
+            new_val = "ScrollbarPosition=2" if visible else "ScrollbarPosition=0"
+            if old_val in content:
+                with open(qterm_ini, "w", encoding="utf-8") as f:
+                    f.write(content.replace(old_val, new_val))
+            elif "ScrollbarPosition=" not in content and "[General]" in content:
+                with open(qterm_ini, "w", encoding="utf-8") as f:
+                    f.write(content.replace("[General]", f"[General]\n{new_val}"))
+        except Exception:
+            pass
+
+    # 2. GNOME Terminal
+    try:
+        profile = subprocess.check_output(
+            ["gsettings", "get", "org.gnome.Terminal.ProfilesList", "default"],
+            text=True,
+            stderr=subprocess.DEVNULL
+        ).strip().strip("'")
+        path = f"org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:{profile}/"
+        subprocess.run(
+            ["gsettings", "set", path, "scrollbar-policy", "always" if visible else "never"],
+            stderr=subprocess.DEVNULL
+        )
+    except Exception:
+        pass
 
 
 def main(stdscr):
@@ -141,4 +178,9 @@ def main(stdscr):
         time.sleep(0.025)
 
 
-curses.wrapper(main)
+if __name__ == "__main__":
+    set_scrollbar(False)
+    try:
+        curses.wrapper(main)
+    finally:
+        set_scrollbar(True)
